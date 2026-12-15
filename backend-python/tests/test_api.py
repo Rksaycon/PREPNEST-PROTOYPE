@@ -3,12 +3,21 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from app import PrepNestAPI
+from app import PrepNestAPI, _is_integrity_error
 from config import Config
 from util import new_id
 
 
 class APIRouteTests(unittest.TestCase):
+    def test_postgres_integrity_subclass_is_recognized(self):
+        class IntegrityError(Exception):
+            pass
+
+        class UniqueViolation(IntegrityError):
+            pass
+
+        self.assertTrue(_is_integrity_error(UniqueViolation("duplicate key")))
+
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
         root = Path(self.temp.name)
@@ -48,6 +57,12 @@ class APIRouteTests(unittest.TestCase):
             "name": "Sample Resident", "email": "resident@example.test",
             "password": "resident-test-password", "areaId": self.area_id,
         }), 201)
+        duplicate = self.call("POST", "/api/v1/auth/register", {
+            "name": "Another Resident", "email": "RESIDENT@example.test",
+            "password": "another-test-password", "areaId": self.area_id,
+        })
+        self.assertEqual(duplicate.status, 409)
+        self.assertIn("Sign in instead", json.loads(duplicate.body)["error"]["message"])
         resident_token = registered["accessToken"]
         self.assertEqual(registered["user"]["role"], "resident")
         self.assertEqual(self.data(self.call("GET", "/api/v1/auth/me", token=resident_token))["user"]["email"], "resident@example.test")

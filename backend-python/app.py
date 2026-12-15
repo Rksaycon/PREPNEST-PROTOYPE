@@ -361,6 +361,8 @@ class PrepNestAPI:
         connection = request.connection
         if not self.database.execute(connection, "SELECT id FROM areas WHERE id = ?", (area_id,)).fetchone():
             raise APIError(400, "Choose a valid area.")
+        if self.database.execute(connection, "SELECT id FROM users WHERE lower(email) = lower(?)", (email,)).fetchone():
+            raise APIError(409, "An account already exists for this email. Sign in instead.")
         user_id, household_id = new_id(), new_id()
         with self.database.transaction(connection):
             cursor = self.database.execute(
@@ -1385,7 +1387,9 @@ def _truthy(value):
 
 
 def _is_integrity_error(error):
-    return isinstance(error, sqlite3.IntegrityError) or error.__class__.__name__ == "IntegrityError"
+    return isinstance(error, sqlite3.IntegrityError) or any(
+        base.__name__ == "IntegrityError" for base in type(error).__mro__
+    )
 
 
 def _integrity_response(error):
