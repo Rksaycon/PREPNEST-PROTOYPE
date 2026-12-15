@@ -34,7 +34,7 @@ def verify_password(password: str, encoded: str) -> bool:
         return False
 
 
-def create_token(user, config, now: int | None = None) -> str:
+def create_token(user, config, now: int | None = None, *, purpose: str = "access", ttl_seconds: int | None = None) -> str:
     timestamp = int(now if now is not None else time.time())
     header = {"alg": "HS256", "typ": "JWT"}
     payload = {
@@ -44,13 +44,16 @@ def create_token(user, config, now: int | None = None) -> str:
         "aud": config.jwt_audience,
         "iat": timestamp,
         "exp": timestamp + config.jwt_ttl_seconds,
+        "purpose": purpose,
     }
+    if ttl_seconds is not None:
+        payload["exp"] = timestamp + ttl_seconds
     signing_input = f"{_b64encode(json.dumps(header, separators=(',', ':')).encode())}.{_b64encode(json.dumps(payload, separators=(',', ':')).encode())}"
     signature = hmac.new(config.jwt_secret.encode(), signing_input.encode(), hashlib.sha256).digest()
     return f"{signing_input}.{_b64encode(signature)}"
 
 
-def verify_token(token: str, config, now: int | None = None) -> dict:
+def verify_token(token: str, config, now: int | None = None, *, purpose: str = "access") -> dict:
     try:
         head, payload, signature = token.split(".")
         expected = hmac.new(config.jwt_secret.encode(), f"{head}.{payload}".encode(), hashlib.sha256).digest()
@@ -63,6 +66,8 @@ def verify_token(token: str, config, now: int | None = None) -> dict:
             raise ValueError("algorithm")
         if claims.get("iss") != config.jwt_issuer or claims.get("aud") != config.jwt_audience:
             raise ValueError("issuer/audience")
+        if claims.get("purpose", "access") != purpose:
+            raise ValueError("purpose")
         if not isinstance(claims.get("exp"), int) or claims["exp"] <= timestamp:
             raise ValueError("expired")
         if not isinstance(claims.get("sub"), str) or not isinstance(claims.get("role"), str):

@@ -15,11 +15,13 @@ PrepNest is a resident-focused preparedness prototype. It brings together a publ
 
 ### Save a household plan
 
-1. Create a resident account or sign in, then choose a community area and complete the household profile.
+1. Connect to the internet once to create a resident account or sign in, then choose a community area and complete the household profile.
 2. Use **Home** and **Forecast** to review the current bulletin check alongside clearly marked sample forecast and preparedness information.
 3. Open **Food stock** to record actual quantities and optional expiry dates. PrepNest estimates how long each food item may last using household size and an adjustable daily use rate; it does not add unlike foods into one misleading total.
 4. Open **Safety plan** to record a meeting place, evacuation destination, contact, notes, and tasks. Print a copy if useful.
 5. Open **Survival tips** from the resident navigation to read and play the illustrated guides. Use **Help** for the directory.
+
+After the first online sign-in, PrepNest keeps the device session and saves the household profile, food stock, safety plan, area list, help directory, and last weather bulletin locally. You can open these screens and edit your plan without a connection. Offline edits show **waiting to sync** and are sent to the API when it is reachable again. The weather card labels its saved copy and its save time; it refreshes only while online. Survival tips are bundled with the app. Signing out removes the device session, so signing in again needs internet. Local data can be lost if the app's storage is cleared or the app is uninstalled.
 
 The guides are educational illustrations. For example, the hand-crank motor guide powers an LED; charging a phone requires a tested 5 V regulator. The solar still is a small supplemental water source and does not make chemically contaminated water safe.
 
@@ -52,4 +54,4 @@ Open `http://localhost:5180`. The API listens on `http://127.0.0.1:4000`; Vite p
 - `backend/` — older Express API retained in the prototype.
 - `docs/images/` — README screenshots.
 
-The app does not currently provide offline access, notifications, area-specific evacuation orders, or verified local hazard matching. Check the source and issue time of official information before acting on it.
+The production app shell caches its assets for offline opening after one online visit. An APK must bundle the frontend and point `VITE_API_BASE_URL` to a reachable HTTPS API for the first sign-in and later sync; `localhost` inside a phone means the phone itself. The API may use SQLite or PostgreSQL on its host. The current repository does not contain an APK wrapper or a deployed API. The app does not provide offline account creation, notifications, area-specific evacuation orders, or verified local hazard matching. Check the source and issue time of official information before acting on it.

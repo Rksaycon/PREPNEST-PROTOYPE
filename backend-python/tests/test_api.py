@@ -148,6 +148,19 @@ class APIRouteTests(unittest.TestCase):
         }), 201)
         self.assertEqual(self.call("GET", "/api/v1/admin/summary", token=registered["accessToken"]).status, 403)
 
+    def test_refresh_renews_access_without_accepting_refresh_as_access(self):
+        registered = self.data(self.call("POST", "/api/v1/auth/register", {
+            "name": "Offline Resident", "email": "offline@example.test",
+            "password": "offline-test-password", "areaId": self.area_id,
+        }), 201)
+        refresh = registered["refreshToken"]
+        upgraded = self.data(self.call("POST", "/api/v1/auth/upgrade-session", {}, registered["accessToken"]))
+        self.assertTrue(upgraded["refreshToken"])
+        self.assertEqual(self.call("GET", "/api/v1/auth/me", token=refresh).status, 401)
+        self.assertEqual(self.call("POST", "/api/v1/auth/refresh", {"refreshToken": registered["accessToken"]}).status, 401)
+        renewed = self.data(self.call("POST", "/api/v1/auth/refresh", {"refreshToken": refresh}))
+        self.assertEqual(self.data(self.call("GET", "/api/v1/auth/me", token=renewed["accessToken"]))["user"]["email"], "offline@example.test")
+
     def test_food_and_safety_plan_persist_and_validate(self):
         registered = self.data(self.call("POST", "/api/v1/auth/register", {
             "name": "Food Test Resident", "email": "food@example.test",

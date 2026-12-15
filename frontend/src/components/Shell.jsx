@@ -1,4 +1,6 @@
+import { useEffect, useState } from 'react';
 import { CloudSun, ClipboardList, Home, LifeBuoy, LogOut, UserRound, ShieldCheck, BookOpen } from 'lucide-react';
+import { getSyncState, syncPending } from '../lib/api.js';
 import { Button } from './ui.jsx';
 
 const residentItems = [
@@ -21,6 +23,16 @@ function NavLink({ item, active, onClick, compact = false }) {
 
 export default function Shell({ user, page, onNavigate, onLogout, children }) {
   const go = (id) => { onNavigate(id); };
+  const [sync, setSync] = useState(getSyncState);
+  useEffect(() => {
+    const update = () => setSync(getSyncState());
+    window.addEventListener('online', update);
+    window.addEventListener('offline', update);
+    window.addEventListener('prepnest-sync', update);
+    const retry = window.setInterval(() => { if (getSyncState().pending) syncPending(); }, 30000);
+    syncPending();
+    return () => { window.clearInterval(retry); window.removeEventListener('online', update); window.removeEventListener('offline', update); window.removeEventListener('prepnest-sync', update); };
+  }, []);
 
   return <div className="min-h-screen bg-canvas text-ink">
     <header className="sticky top-0 z-30 border-b border-line bg-white/95 backdrop-blur-sm">
@@ -30,6 +42,7 @@ export default function Shell({ user, page, onNavigate, onLogout, children }) {
           <span className="text-lg font-bold tracking-[-0.025em] text-navy">PrepNest</span>
         </a>
         <div className="flex items-center gap-2 sm:gap-3">
+          <button type="button" onClick={() => syncPending()} className={`rounded-full px-2.5 py-1 text-xs font-semibold ${sync.pending ? 'bg-amber-100 text-amber-950' : sync.online ? 'bg-emerald-50 text-emerald-900' : 'bg-slate-100 text-slate-700'}`} aria-label={sync.pending ? 'Retry syncing saved changes' : undefined} title={sync.pending ? 'Tap to retry sync' : undefined}>{sync.pending ? `${sync.pending} waiting to sync` : sync.online ? 'Online' : 'Offline · saved on device'}</button>
           <span className="hidden max-w-40 truncate text-sm font-medium text-slate-700 sm:block">{user.name}</span>
           <Button variant="secondary" className="min-h-11 px-3" onClick={() => go('household')} aria-label="Household profile" aria-current={page === 'household' ? 'page' : undefined}><UserRound className="size-4" aria-hidden="true" /><span className="hidden sm:inline">Household</span></Button>
           <Button variant="quiet" className="min-h-10 px-3" onClick={onLogout} aria-label="Sign out"><LogOut className="size-4" aria-hidden="true" /><span className="hidden sm:inline">Sign out</span></Button>

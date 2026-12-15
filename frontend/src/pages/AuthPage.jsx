@@ -46,7 +46,7 @@ export default function AuthPage({ onAuthenticated, onViewForecast, onViewSurviv
         setFormError('This version is for residents. Open the public forecast preview or sign in with a resident account.');
         return;
       }
-      onAuthenticated({ token: result.accessToken, user: result.user, profileComplete: Boolean(result.profileComplete) });
+      onAuthenticated({ token: result.accessToken, refreshToken: result.refreshToken, user: result.user, profileComplete: Boolean(result.profileComplete) });
     } catch (error) {
       setFormError(getErrorMessage(error));
     } finally {
@@ -58,7 +58,7 @@ export default function AuthPage({ onAuthenticated, onViewForecast, onViewSurviv
     setSubmitting(true); setFormError('');
     try {
       const result = await api.login({ email: 'resident@local.test', password: 'local-demo-only-change-me' });
-      onAuthenticated({ token: result.accessToken, user: result.user, profileComplete: Boolean(result.profileComplete) });
+      onAuthenticated({ token: result.accessToken, refreshToken: result.refreshToken, user: result.user, profileComplete: Boolean(result.profileComplete) });
     } catch (error) { setFormError(getErrorMessage(error)); }
     finally { setSubmitting(false); }
   };

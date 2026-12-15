@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { api } from './lib/api.js';
+import { api, getCached, syncPending } from './lib/api.js';
 import { getErrorMessage, pick } from './lib/format.js';
 import { ErrorState, LoadingState, PageMessage } from './components/ui.jsx';
 import Shell from './components/Shell.jsx';
@@ -37,15 +37,28 @@ export default function App() {
         if (active) setBoot({ loading: false, error: '' });
         return;
       }
+      if (!navigator.onLine) {
+        if (active) {
+          setSession(saved);
+          setPage(getCached('/household')?.profileComplete ? 'home' : 'household');
+          setBoot({ loading: false, error: '' });
+        }
+        return;
+      }
       try {
         const data = await api.me(saved.token);
         const user = data.user;
+        let refreshToken = saved.refreshToken;
+        if (!refreshToken) {
+          try { refreshToken = (await api.upgradeSession(saved.token)).refreshToken; }
+          catch { /* An older session can still be used until its access token expires. */ }
+        }
         if (user.role !== 'resident') {
           clearSession();
           if (active) setBoot({ loading: false, error: 'This version is for residents. Sign in with a resident account or explore the public preview.' });
           return;
         }
-        const nextSession = { token: saved.token, user };
+        const nextSession = { ...saved, token: JSON.parse(localStorage.getItem(SESSION_KEY) || '{}').token || saved.token, refreshToken, user };
         if (active) {
           setSession(nextSession);
           persistSession(nextSession);
@@ -53,20 +66,43 @@ export default function App() {
           setPage(complete ? 'home' : 'household');
           setBoot({ loading: false, error: '' });
         }
+        warmOffline(saved.token);
       } catch (error) {
-        clearSession();
-        if (active) setBoot({ loading: false, error: `Your saved session could not be restored. ${getErrorMessage(error)}` });
+        if (active) {
+          setSession(saved);
+          setPage(getCached('/household')?.profileComplete ? 'home' : 'household');
+          setBoot({ loading: false, error: error.status === 401 ? 'Your device plan is still available. Sign in again when online to renew syncing.' : '' });
+        }
       }
     };
     restore();
     return () => { active = false; };
   }, []);
 
+  useEffect(() => {
+    const reconnect = () => {
+      const saved = JSON.parse(localStorage.getItem(SESSION_KEY) || 'null');
+      if (saved?.token) warmOffline(saved.token);
+    };
+    window.addEventListener('online', reconnect);
+    return () => window.removeEventListener('online', reconnect);
+  }, []);
+
+  const warmOffline = async (token) => {
+    try {
+      await syncPending();
+      const results = await Promise.allSettled([api.getHousehold(token), api.getAreas(), api.getFoodStock(token), api.request('/emergency-plan', { token }), api.getOfficialWarnings(token)]);
+      const household = results[0].status === 'fulfilled' ? results[0].value : null;
+      if (household?.areaId) await api.getDirectory(token, household.areaId);
+    } catch { /* A successful sign-in still opens; the next online visit retries. */ }
+  };
+
   const authenticate = (result) => {
-    const nextSession = { token: result.token, user: result.user };
+    const nextSession = { token: result.token, refreshToken: result.refreshToken, user: result.user };
     persistSession(nextSession);
     setSession(nextSession);
     setPage(result.profileComplete ? 'home' : 'household');
+    warmOffline(result.token);
   };
 
   const canLeave = () => !document.querySelector('[data-dirty="true"]')
@@ -105,5 +141,5 @@ export default function App() {
   };
   const content = residentPages[page] || residentPages.home;
 
-  return <Shell user={user} page={page} onNavigate={navigate} onLogout={signOut}>{content}</Shell>;
+  return <Shell user={user} page={page} onNavigate={navigate} onLogout={signOut}>{boot.error && <div className="mb-4"><PageMessage tone="warning">{boot.error}</PageMessage></div>}{content}</Shell>;
 }

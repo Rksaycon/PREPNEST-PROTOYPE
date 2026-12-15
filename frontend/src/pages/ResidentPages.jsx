@@ -5,7 +5,7 @@ import {
   MapPin, PackageCheck, Phone, Plus, RefreshCw, ShieldCheck, Siren, ThermometerSun,
   Trash2, Utensils, Users, Wind, X,
 } from 'lucide-react';
-import { api, fetchHazardImage } from '../lib/api.js';
+import { api, fetchHazardImage, getSyncState } from '../lib/api.js';
 import { formatDate, formatQuantity, getErrorMessage, pick } from '../lib/format.js';
 import { Badge, Button, Card, EmptyState, ErrorState, Field, inputClass, LoadingState, PageHeading, PageMessage, SectionHeading, StatusBadge } from '../components/ui.jsx';
 
@@ -186,12 +186,14 @@ function useOfficialWarnings(token) {
     catch (error) { setState({ loading: false, error: getErrorMessage(error), warning: null }); }
   }, [token, region]);
   useEffect(() => { load(); }, [load]);
+  useEffect(() => { window.addEventListener('online', load); return () => window.removeEventListener('online', load); }, [load]);
   const chooseRegion = (value) => { setRegion(value); try { localStorage.setItem('prepnest-pagasa-region-v1', value); } catch {} };
   return { ...state, region, chooseRegion, reload: load };
 }
 
 function OfficialWarningsCard({ state }) {
   const warning = state.warning;
+  const cached = Boolean(warning?._offlineCached);
   const status = warning?.status;
   const tone = status === 'bulletin_available' ? 'warning' : status === 'no_active_cyclone' ? 'info' : 'warning';
   const title = state.loading ? 'Checking PAGASA status…'
@@ -201,7 +203,8 @@ function OfficialWarningsCard({ state }) {
           : 'PAGASA status unavailable';
   return <Card className="p-4 sm:p-5">
       <div className="flex items-start gap-3"><span className="grid size-10 shrink-0 place-items-center rounded-full bg-blue-50 text-primary"><ShieldCheck className="size-5" aria-hidden="true" /></span><div className="min-w-0 flex-1">
-      <div className="flex flex-wrap items-center gap-2"><h2 id="official-warnings-heading" className="font-semibold text-navy">Cyclone bulletin · {warning?.source || 'PAGASA'}</h2><Badge tone={state.loading ? 'info' : tone}>{state.loading ? 'Checking' : status === 'bulletin_available' ? 'Bulletin available' : status === 'no_active_cyclone' ? 'National check' : 'Unavailable'}</Badge></div>
+      <div className="flex flex-wrap items-center gap-2"><h2 id="official-warnings-heading" className="font-semibold text-navy">Cyclone bulletin · {warning?.source || 'PAGASA'}</h2><Badge tone={state.loading ? 'info' : tone}>{state.loading ? 'Checking' : cached ? 'Saved copy' : status === 'bulletin_available' ? 'Bulletin available' : status === 'no_active_cyclone' ? 'National check' : 'Unavailable'}</Badge></div>
+      {cached && <p className="mt-2 text-sm font-semibold text-amber-900" role="status">Offline copy saved {formatDate(warning._cachedAt)}. It may be outdated; reconnect for the latest bulletin.</p>}
       <p className="mt-2 text-sm font-semibold text-slate-800" role={state.error || status === 'unavailable' ? 'alert' : 'status'}>{title}</p>
       {warning?.headline && <p className="mt-1 text-sm leading-6 text-slate-700">{warning.headline}</p>}
       {state.error && <p className="mt-1 text-sm text-slate-700">{state.error}</p>}
@@ -385,6 +388,12 @@ function PersonalFoodPlan({ token, household, householdSize = 1, onGuestSizeChan
   const inventoryBusy = quickBusy || saveState === 'Saving to your account…';
   const hasUnsavedChanges = accountPlan && ['Unsaved changes', 'Inventory not saved.', 'Could not save your inventory.', 'Unsaved food-stock change.', 'Saving to your account…'].includes(saveState);
 
+  useEffect(() => {
+    const update = () => { if (!getSyncState().pending) setSaveState((current) => current === 'Saved on device; waiting to sync.' ? 'Inventory synced to your account.' : current); };
+    window.addEventListener('prepnest-sync', update);
+    return () => window.removeEventListener('prepnest-sync', update);
+  }, []);
+
   const loadPlan = useCallback(async () => {
     if (!accountPlan) { setInventory(readFoodInventory()); return; }
     setLoadState('loading'); setLoadError(''); setSaveError('');
@@ -438,8 +447,8 @@ function PersonalFoodPlan({ token, household, householdSize = 1, onGuestSizeChan
     try {
       const saved = await api.saveFoodStock(token, { items: payloadItems });
       setInventory((current) => ({ ...current, members: saved?.members ?? current.members, items: Array.isArray(saved?.items) ? saved.items.map(normalizeFoodItem) : payloadItems.map(normalizeFoodItem), needsReentry: false }));
-      setSaveState('Food stock updated.');
-      setQuickActionState((current) => ({ ...current, [id]: { status: 'saved', message: 'Saved to your account.' } }));
+      setSaveState(getSyncState().pending ? 'Saved on device; waiting to sync.' : 'Food stock updated.');
+      setQuickActionState((current) => ({ ...current, [id]: { status: 'saved', message: getSyncState().pending ? 'Saved on device; waiting to sync.' : 'Saved to your account.' } }));
     } catch (error) {
       setInventory((current) => ({ ...current, items: payloadItems.map(normalizeFoodItem) }));
       setSaveState('Unsaved food-stock change.');
@@ -475,7 +484,7 @@ function PersonalFoodPlan({ token, household, householdSize = 1, onGuestSizeChan
     try {
       const saved = await api.saveFoodStock(token, payload);
       if (Array.isArray(saved?.items)) setInventory({ ...inventory, members: saved.members ?? inventory.members, items: saved.items.map(normalizeFoodItem), needsReentry: false });
-      setSaveState('Inventory saved to your account.');
+      setSaveState(getSyncState().pending ? 'Saved on device; waiting to sync.' : 'Inventory saved to your account.');
     } catch (error) { setSaveState('Could not save your inventory.'); setSaveError(getErrorMessage(error)); }
   };
 
@@ -511,6 +520,12 @@ export function HouseholdPage({ token }) {
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState('');
 
+  useEffect(() => {
+    const update = () => { if (!getSyncState().pending) setSaved((current) => current.startsWith('Saved on device; waiting to sync.') ? current.replace('Saved on device; waiting to sync.', 'Household profile synced.') : current); };
+    window.addEventListener('prepnest-sync', update);
+    return () => window.removeEventListener('prepnest-sync', update);
+  }, []);
+
   const load = useCallback(async () => {
     setLoading(true); setError('');
     try {
@@ -528,7 +543,7 @@ export function HouseholdPage({ token }) {
     try {
       const result = await api.saveHousehold(token, { ...form, members: Number(form.members), children: Number(form.children), elderly: Number(form.elderly), pets: Number(form.pets) });
       setForm((current) => ({ ...current, areaId: pick(result, 'areaId', 'area_id') || current.areaId }));
-      setSaved('Household profile saved. Household members set your food duration estimates; other details are reminders for your own planning.');
+      setSaved(`${getSyncState().pending ? 'Saved on device; waiting to sync.' : 'Household profile saved.'} Household members set your food duration estimates; other details are reminders for your own planning.`);
     } catch (err) { setSaveError(getErrorMessage(err)); }
     finally { setSaving(false); }
   };

@@ -272,6 +272,11 @@ class PrepNestAPI:
             return self._register(request)
         if path == "/api/v1/auth/login" and method == "POST":
             return self._login(request)
+        if path == "/api/v1/auth/refresh" and method == "POST":
+            return self._refresh(request, connection)
+        if path == "/api/v1/auth/upgrade-session" and method == "POST":
+            user = self._require_user(request, connection)
+            return {"refreshToken": create_token(user, self.config, purpose="refresh", ttl_seconds=31536000)}
         if path == "/api/v1/auth/me" and method == "GET":
             user = self._require_user(request, connection)
             household = self.database.execute(connection, "SELECT id AS household_id, area_id, profile_complete FROM households WHERE user_id = ?", (user["id"],)).fetchone()
@@ -377,7 +382,7 @@ class PrepNestAPI:
                 (household_id, user_id, area_id, False),
             )
         user = _aliases(as_dict(user_row))
-        return Response(201, _encode({"data": {"user": user, "accessToken": create_token(user, self.config), "tokenType": "Bearer", "profileComplete": False}}))
+        return Response(201, _encode({"data": {"user": user, "accessToken": create_token(user, self.config), "refreshToken": create_token(user, self.config, purpose="refresh", ttl_seconds=31536000), "tokenType": "Bearer", "profileComplete": False}}))
 
     def _login(self, request):
         body = request.data
@@ -391,7 +396,21 @@ class PrepNestAPI:
             raise APIError(401, "Email or password is incorrect.")
         household = self.database.execute(request.connection, "SELECT profile_complete FROM households WHERE user_id = ?", (user["id"],)).fetchone()
         public_user = _aliases({key: user[key] for key in ("id", "name", "email", "role")})
-        return {"user": public_user, "accessToken": create_token(public_user, self.config), "tokenType": "Bearer", "profileComplete": bool(household and household["profile_complete"])}
+        return {"user": public_user, "accessToken": create_token(public_user, self.config), "refreshToken": create_token(public_user, self.config, purpose="refresh", ttl_seconds=31536000), "tokenType": "Bearer", "profileComplete": bool(household and household["profile_complete"])}
+
+    def _refresh(self, request, connection):
+        token = request.data.get("refreshToken")
+        if not isinstance(token, str):
+            raise APIError(401, "Sign in again to renew this device session.")
+        try:
+            claims = verify_token(token, self.config, purpose="refresh")
+        except ValueError as error:
+            raise APIError(401, "Sign in again to renew this device session.") from error
+        row = self.database.execute(connection, "SELECT id, name, email, role, is_active FROM users WHERE id = ?", (claims["sub"],)).fetchone()
+        user = as_dict(row)
+        if not user or not user["is_active"] or user["role"] != claims["role"]:
+            raise APIError(401, "Sign in again to renew this device session.")
+        return {"user": _aliases({key: user[key] for key in ("id", "name", "email", "role")}), "accessToken": create_token(user, self.config)}
 
     def _list_areas(self, connection):
         rows = self.database.execute(connection, "SELECT id, name, created_at FROM areas ORDER BY name").fetchall()
@@ -1219,7 +1238,10 @@ class PrepNestAPI:
         value = request.headers.get("authorization", "")
         if not value.lower().startswith("bearer "):
             raise APIError(401, "Sign in to continue.")
-        claims = verify_token(value[7:].strip(), self.config)
+        try:
+            claims = verify_token(value[7:].strip(), self.config)
+        except ValueError as error:
+            raise APIError(401, "Your session needs to be renewed. Sign in again if renewal fails.") from error
         user = self.database.execute(connection, "SELECT id, name, email, role, is_active FROM users WHERE id = ?", (claims.get("sub"),)).fetchone()
         if not user or not bool(user["is_active"]):
             raise APIError(401, "Your account is unavailable.")

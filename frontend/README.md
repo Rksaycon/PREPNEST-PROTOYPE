@@ -29,7 +29,7 @@ Vite serves the preview at `http://localhost:5180`. The default `VITE_API_BASE_U
 - Public guest preview with a sample three-day forecast, a clearly separated sample preparedness outlook, and a browser-only food inventory preview.
 - Resident sign-in and registration, including community area selection.
 - Resident home with a forecast preview, per-food stock-duration estimates, and entry points to household details and the help directory.
-- Forecast page with a live check of PAGASA's national cyclone bulletin and a chosen broad regional page, alongside clearly labeled illustrative forecast/outlook values.
+- Forecast page with an online check of PAGASA's national cyclone bulletin and a chosen broad regional page, alongside clearly labeled illustrative forecast/outlook values. Offline, the last saved bulletin is labeled with its save time.
 - Food stock by catalog item and its native unit, with optional expiry dates, per-item duration, and Used/Bought quick actions. Signed-in stock loads from and saves to `GET`/`PUT /api/v1/food-stock`; guests keep a separate browser-only preview.
 - Household safety plan with saved meeting place, evacuation destination, contact, notes, editable tasks, and a printable copy.
 - Household profile and help directory backed by the local API.
@@ -39,7 +39,9 @@ Vite serves the preview at `http://localhost:5180`. The default `VITE_API_BASE_U
 
 The API client uses the `/api/v1` contract, sends bearer tokens for protected requests, and handles JSON and multipart requests. Resident account/profile, directory, and signed-in food stock use the API. Each food item has its own estimated duration: quantity divided by household members and that item’s assumed daily use per person. Expired stock is excluded; an expiry date caps the estimate, and food expiring within seven days is called out to use first. Rice, canned food, noodles, and ready meals use clearly labeled illustrative rates; residents can adjust each rate in the advanced controls. Custom foods accept a unit and rate. These are planning estimates, not measures of nutritional adequacy. Children, older-adult, and medical details remain planning reminders. API screens include loading, retry/error, and empty states.
 
-The PAGASA bulletin check is live but limited to national tropical cyclone status and broad regional page status. It cannot determine municipality-level safety. Other forecast values, area labels, and preparedness examples remain sample content and are marked as such. The app does not provide an evacuation order, SMS/push delivery, GPS routing, or offline mode.
+An online sign-in stores a renewable device session. The frontend caches the resident's household, food stock, safety plan, area list, directory, and bulletin. Offline edits to the household, food stock, and safety plan are saved on the device and queued for sync; the header shows how many edits are waiting. When online again, the app retries sync and refreshes weather. A production service worker caches the frontend and survival guide after the first online visit. Signing out requires an online sign-in next time. Clearing app storage or uninstalling deletes unsynced edits. The renewal token expires after one year; local information remains available, while syncing then requires a new online sign-in. A packaged APK needs bundled frontend assets and a configured HTTPS API; this repository does not yet include an APK wrapper.
+
+The PAGASA bulletin check is limited to national tropical cyclone status and broad regional page status. It cannot determine municipality-level safety. Other forecast values, area labels, and preparedness examples remain sample content and are marked as such. The app does not provide an evacuation order, SMS/push delivery, or GPS routing.
 
 ## Visual and accessibility notes
 

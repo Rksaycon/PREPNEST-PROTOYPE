@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Plus, Printer, Save, Trash2 } from 'lucide-react';
 import { emergencyPlanApi } from '../lib/emergencyPlanApi.js';
+import { getSyncState } from '../lib/api.js';
 import { Button, Card, ErrorState, Field, LoadingState, PageHeading, PageMessage, inputClass } from '../components/ui.jsx';
 
 const fields = [
@@ -17,9 +18,17 @@ export default function EmergencyPlanPage({ token }) {
   const [loadError, setLoadError] = useState('');
   const [saveError, setSaveError] = useState('');
   const [saving, setSaving] = useState(false);
+  const [pendingSync, setPendingSync] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const [newTask, setNewTask] = useState('');
   const dirty = plan && JSON.stringify(plan) !== saved;
+
+  useEffect(() => {
+    const update = () => setPendingSync(getSyncState().pending > 0);
+    update();
+    window.addEventListener('prepnest-sync', update);
+    return () => window.removeEventListener('prepnest-sync', update);
+  }, []);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -55,6 +64,7 @@ export default function EmergencyPlanPage({ token }) {
       const data = await emergencyPlanApi.save(token, plan);
       setPlan(data);
       setSaved(JSON.stringify(data));
+      setPendingSync(getSyncState().pending > 0);
     } catch (error) { setSaveError(error.message); }
     finally { setSaving(false); }
   };
@@ -79,7 +89,7 @@ export default function EmergencyPlanPage({ token }) {
     <form onSubmit={save} className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-card border border-line bg-white p-4">
         <div className="text-sm" aria-live="polite">
-          <p className="font-semibold text-navy">{dirty ? 'Unsaved changes' : plan.updatedAt ? 'Saved to your account' : 'Plan ready to edit'}</p>
+          <p className="font-semibold text-navy">{dirty ? 'Unsaved changes' : pendingSync ? 'Saved on device; waiting to sync' : plan.updatedAt ? 'Saved to your account' : 'Plan ready to edit'}</p>
           <p className="mt-1 text-muted">{dirty ? 'Save before leaving this page. Printing includes your current edits.' : plan.updatedAt ? `Last saved ${new Date(plan.updatedAt).toLocaleString()}` : 'Add your household details, then save your plan.'}</p>
         </div>
         <Button type="submit" disabled={saving || !dirty}><Save className="size-4" aria-hidden="true" />{saving ? 'Saving…' : 'Save plan'}</Button>
