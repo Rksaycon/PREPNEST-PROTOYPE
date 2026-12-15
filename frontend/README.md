@@ -33,6 +33,7 @@ Vite serves the preview at `http://localhost:5180`. The default `VITE_API_BASE_U
 - Food stock by catalog item and its native unit, with optional expiry dates, per-item duration, and Used/Bought quick actions. Signed-in stock loads from and saves to `GET`/`PUT /api/v1/food-stock`; guests keep a separate browser-only preview.
 - Household safety plan with saved meeting place, evacuation destination, contact, notes, editable tasks, and a printable copy.
 - Household profile and help directory backed by the local API.
+- Public and signed-in Survival tips with 20 illustrated four-step guides. Five scrap-engineering guides add detailed build, physics, and safety notes for a small LED generator, solar still, fire bellows, solar cooker, and nonpotable water pump.
 
 ## API and data behavior
 
@@ -43,5 +44,5 @@ The PAGASA bulletin check is live but limited to national tropical cyclone statu
 ## Visual and accessibility notes
 
 - The interface uses the PDF's primary blue, navy, green, amber, red, and teal tokens, an 8px spacing rhythm, and compact card corners.
-- Mobile navigation is resident-only: Home, Forecast, Food stock, Safety plan, and Help. Desktop layouts use a resident navigation rail.
+- Signed-in mobile navigation includes Home, Forecast, Food stock, Safety plan, Survival tips, and Help. Desktop layouts use a resident navigation rail. Guests can also read Survival tips from the welcome screen.
 - Statuses use text as well as color. Controls have visible focus states, plain-language labels, and touch targets of at least 44px.
