@@ -1,0 +1,19 @@
+.running .active .eng-spin{animation:eng-spin 3s linear infinite}
+.running .active .eng-flash{animation:eng-flash 1s ease-in-out infinite}
+.running .active .eng-vapor{animation:eng-vapor 2s ease-in-out infinite}
+.running .active .eng-drip{animation:eng-drip 1.7s ease-in infinite}
+.running .active .eng-breathe{animation:eng-breathe 1.3s ease-in-out infinite}
+.running .active .eng-flap{animation:eng-flap 1.3s ease-in-out infinite;transform-origin:center}
+.running .active .eng-air,.running .active .eng-flow{animation:eng-flow 1.3s ease-in-out infinite}
+.running .active .eng-press,.running .active .eng-pump{animation:eng-press 1.4s ease-in-out infinite}
+.running .active .eng-rays{animation:eng-rays 2s ease-in-out infinite}
+@keyframes eng-spin{to{transform:rotate(360deg)}}
+@keyframes eng-flash{50%{opacity:.15}}
+@keyframes eng-vapor{50%{transform:translateY(-9px);opacity:.3}}
+@keyframes eng-drip{from{transform:translateY(-5px);opacity:.2}to{transform:translateY(9px);opacity:1}}
+@keyframes eng-breathe{50%{transform:translateY(-8px);opacity:.35}}
+@keyframes eng-flap{50%{transform:rotate(-13deg)}}
+@keyframes eng-flow{50%{transform:translateX(11px);opacity:.35}}
+@keyframes eng-press{50%{transform:translateY(9px)}}
+@keyframes eng-rays{50%{opacity:.35}}
+@media(prefers-reduced-motion:reduce){.running .active [class^="eng-"],.running .active [class*=" eng-"]{animation:none!important}}

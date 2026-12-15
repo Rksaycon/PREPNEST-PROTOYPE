@@ -1,0 +1,21 @@
+# Local configuration and credentials
+**/.env
+**/.env.*
+!**/.env.example
+
+# Installed dependencies and generated output
+**/node_modules/
+**/dist/
+**/__pycache__/
+**/*.py[cod]
+**/.venv/
+**/venv/
+backend-python/data/
+output/
+test-reports/
+tmp/
+ui-shots/
+
+# Local agent and design workspaces
+.codex/
+.impeccable/
